@@ -1,0 +1,383 @@
+{
+  "info": {
+    "name": "Evaluación Node.js · Microservicios, OAuth 2.0 y Reportes PDF",
+    "_postman_id": "a7c1d84e-2b55-4f6a-9a4b-202612030001",
+    "description": "Colección de pruebas para los microservicios srv-autenticacion, srv-gestion y srv-reportes. Actualiza las variables auth_url, gestion_url y reportes_url con tus dominios desplegados en Render o Vercel.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "auth_url", "value": "http://localhost:3001" },
+    { "key": "gestion_url", "value": "http://localhost:3000" },
+    { "key": "reportes_url", "value": "http://localhost:3002" },
+    { "key": "jwt_token", "value": "" },
+    { "key": "oauth_code", "value": "" },
+    { "key": "usuario_id", "value": "1" },
+    { "key": "telefono_id", "value": "1" },
+    { "key": "red_social_id", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "1. Autenticación",
+      "item": [
+        {
+          "name": "Health Check (GET /)",
+          "request": { "method": "GET", "url": "{{auth_url}}/" }
+        },
+        {
+          "name": "Registro exitoso (201)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"aprendiz.demo@ejemplo.com\",\n  \"nombre\": \"Aprendiz Demo\",\n  \"password\": \"ClaveSegura2026\"\n}"
+            },
+            "url": "{{auth_url}}/api/auth/registro"
+          }
+        },
+        {
+          "name": "Registro inválido - contraseña débil (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"invalido\",\n  \"nombre\": \"\",\n  \"password\": \"123\"\n}"
+            },
+            "url": "{{auth_url}}/api/auth/registro"
+          }
+        },
+        {
+          "name": "Verificar correo con código (200)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"aprendiz.demo@ejemplo.com\",\n  \"codigo\": \"123456\"\n}"
+            },
+            "url": "{{auth_url}}/api/auth/verificar"
+          }
+        },
+        {
+          "name": "Reenviar código de verificación (200)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"aprendiz.demo@ejemplo.com\"\n}"
+            },
+            "url": "{{auth_url}}/api/auth/reenviar-verificacion"
+          }
+        },
+        {
+          "name": "Login con correo (200 - guarda jwt_token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.token) pm.collectionVariables.set('jwt_token', data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"aprendiz.demo@ejemplo.com\",\n  \"password\": \"ClaveSegura2026\"\n}"
+            },
+            "url": "{{auth_url}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Login credenciales inválidas (401)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"aprendiz.demo@ejemplo.com\",\n  \"password\": \"ClaveIncorrecta1\"\n}"
+            },
+            "url": "{{auth_url}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Intercambiar código OAuth por JWT (200 - guarda jwt_token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.token) pm.collectionVariables.set('jwt_token', data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"{{oauth_code}}\"\n}"
+            },
+            "url": "{{auth_url}}/api/auth/oauth/token"
+          }
+        },
+        {
+          "name": "Obtener perfil autenticado (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": "{{auth_url}}/api/auth/perfil"
+          }
+        },
+        {
+          "name": "Obtener perfil sin token (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{auth_url}}/api/auth/perfil"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Gestión de Personal",
+      "item": [
+        {
+          "name": "Health Check (GET /)",
+          "request": { "method": "GET", "url": "{{gestion_url}}/" }
+        },
+        {
+          "name": "Listar personas activas (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": "{{gestion_url}}/api/usuarios"
+          }
+        },
+        {
+          "name": "Listar personas sin token (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{gestion_url}}/api/usuarios"
+          }
+        },
+        {
+          "name": "Crear persona (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.usuario?.id) pm.collectionVariables.set('usuario_id', String(data.usuario.id));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Camila Andrea\",\n  \"apellidos\": \"Rojas Peña\",\n  \"fechaNacimiento\": \"1997-08-14\",\n  \"ciudad\": \"Bogotá\"\n}"
+            },
+            "url": "{{gestion_url}}/api/usuarios"
+          }
+        },
+        {
+          "name": "Crear persona con fecha futura (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Error\",\n  \"apellidos\": \"Fecha\",\n  \"fechaNacimiento\": \"2099-05-01\",\n  \"ciudad\": \"Cali\"\n}"
+            },
+            "url": "{{gestion_url}}/api/usuarios"
+          }
+        },
+        {
+          "name": "Detalle persona con teléfonos y perfiles (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": "{{gestion_url}}/api/usuarios/{{usuario_id}}"
+          }
+        },
+        {
+          "name": "Actualizar persona (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Camila Andrea\",\n  \"apellidos\": \"Rojas Peña\",\n  \"fechaNacimiento\": \"1997-08-14\",\n  \"ciudad\": \"Medellín\"\n}"
+            },
+            "url": "{{gestion_url}}/api/usuarios/{{usuario_id}}"
+          }
+        },
+        {
+          "name": "Crear teléfono (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.telefono?.id) pm.collectionVariables.set('telefono_id', String(data.telefono.id));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuarioId\": {{usuario_id}},\n  \"numero\": \"+573001112233\",\n  \"tipo\": \"Celular\",\n  \"activo\": true\n}"
+            },
+            "url": "{{gestion_url}}/api/telefonos"
+          }
+        },
+        {
+          "name": "Teléfonos por persona (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": "{{gestion_url}}/api/telefonos/usuario/{{usuario_id}}"
+          }
+        },
+        {
+          "name": "Crear red social (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.redSocial?.id) pm.collectionVariables.set('red_social_id', String(data.redSocial.id));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Behance\",\n  \"urlBase\": \"https://www.behance.net\"\n}"
+            },
+            "url": "{{gestion_url}}/api/redes-sociales"
+          }
+        },
+        {
+          "name": "Crear perfil social (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"redSocialId\": {{red_social_id}},\n  \"usuarioId\": {{usuario_id}},\n  \"urlPerfil\": \"https://www.behance.net/camila-rojas\"\n}"
+            },
+            "url": "{{gestion_url}}/api/perfiles-sociales"
+          }
+        },
+        {
+          "name": "Crear perfil social duplicado (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"redSocialId\": {{red_social_id}},\n  \"usuarioId\": {{usuario_id}},\n  \"urlPerfil\": \"https://www.behance.net/otro\"\n}"
+            },
+            "url": "{{gestion_url}}/api/perfiles-sociales"
+          }
+        },
+        {
+          "name": "Eliminar red social con perfiles asociados (409)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": "{{gestion_url}}/api/redes-sociales/{{red_social_id}}"
+          }
+        },
+        {
+          "name": "Borrado lógico de persona (200)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": "{{gestion_url}}/api/usuarios/{{usuario_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Reportes PDF",
+      "item": [
+        {
+          "name": "Health Check (GET /)",
+          "request": { "method": "GET", "url": "{{reportes_url}}/" }
+        },
+        {
+          "name": "Descargar reporte PDF de personas (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": "{{reportes_url}}/api/reportes/personas"
+          }
+        },
+        {
+          "name": "Descargar reporte sin token (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{reportes_url}}/api/reportes/personas"
+          }
+        }
+      ]
+    }
+  ]
+}
