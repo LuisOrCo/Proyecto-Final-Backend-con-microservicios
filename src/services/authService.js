@@ -36,6 +36,7 @@ export class AuthService {
   #tokenRepository;
   #jwtService;
   #eventBus;
+  #recentOAuthCallbacks = new Map();
 
   constructor({ cuentaRepository, tokenRepository, emailService, jwtService }) {
     this.#cuentaRepository = cuentaRepository;
@@ -246,6 +247,34 @@ export class AuthService {
       ]);
     }
 
+    const now = Date.now();
+    for (const [k, entry] of this.#recentOAuthCallbacks.entries()) {
+      if (entry.expiresAt <= now) {
+        this.#recentOAuthCallbacks.delete(k);
+      }
+    }
+
+    // Deduplica peticiones repetidas del navegador/prefech con el mismo state y code
+    const callbackKey = hashToken(`${proveedor}:${state}:${code}`);
+    const existing = this.#recentOAuthCallbacks.get(callbackKey);
+    if (existing && existing.expiresAt > now) {
+      return existing.promise;
+    }
+
+    const promise = this.#ejecutarCallbackOAuth(proveedor, { state, code }).catch((err) => {
+      this.#recentOAuthCallbacks.delete(callbackKey);
+      throw err;
+    });
+
+    this.#recentOAuthCallbacks.set(callbackKey, {
+      promise,
+      expiresAt: now + 60 * 1000
+    });
+
+    return promise;
+  }
+
+  async #ejecutarCallbackOAuth(proveedor, { state, code }) {
     const stateValido = await this.#tokenRepository.consumeOAuthState({ state, proveedor });
     if (!stateValido) {
       throw new UnauthorizedError('El parámetro state OAuth es inválido o expiró');

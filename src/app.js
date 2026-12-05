@@ -20,6 +20,10 @@ export const createApp = (customDeps = {}) => {
 
   app.use(cors({ origin: corsOrigins }));
   app.use(express.json());
+  app.use((req, _res, next) => {
+    console.log(`[srv-autenticacion] ${req.method} ${req.path}`);
+    next();
+  });
 
   app.get('/', (_req, res) => {
     res.status(200).json({

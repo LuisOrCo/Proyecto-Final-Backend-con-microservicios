@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createApp } from '../src/app.js';
+import { env } from '../src/config/env.js';
 import { Cuenta } from '../src/models/Cuenta.js';
 import { JwtService } from '../src/services/jwtService.js';
 import { ConflictError } from '../src/utils/errors.js';
@@ -388,6 +389,87 @@ test('Bloqueo tras 5 intentos fallidos de verificación de correo', async () => 
     });
     assert.equal(lockedRes.status, 400);
   } finally {
+    await srv.close();
+  }
+});
+
+test('Callback OAuth deduplica doble petición del navegador y mantiene código de un solo uso', async () => {
+  const repos = createInMemoryRepos();
+  const jwtService = new JwtService('secreto_test_jwt_123456', '1h');
+  const app = createApp({
+    ...repos,
+    emailService: { sendVerificationEmail: async () => ({ enviado: true }) },
+    jwtService
+  });
+
+  const originalFetch = globalThis.fetch;
+  let fbTokenCalls = 0;
+  globalThis.fetch = async (url, options) => {
+    const urlStr = String(url);
+    if (urlStr.startsWith('https://graph.facebook.com/v19.0/oauth/access_token')) {
+      fbTokenCalls += 1;
+      return new Response(JSON.stringify({ access_token: 'fb_tok_1' }), { status: 200 });
+    }
+    if (urlStr.startsWith('https://graph.facebook.com/me')) {
+      return new Response(
+        JSON.stringify({ id: 'fb_123', name: 'Luis Demo', email: 'luis@ejemplo.com' }),
+        { status: 200 }
+      );
+    }
+    return originalFetch(url, options);
+  };
+
+  const prevFb = { ...env.facebook };
+  env.facebook.clientId = 'fb_id';
+  env.facebook.clientSecret = 'fb_sec';
+  env.facebook.redirectUri = 'http://127.0.0.1/api/auth/facebook/callback';
+
+  const srv = await startServer(app);
+  try {
+    // 1. Iniciar flujo para crear state válido
+    const startRes = await originalFetch(`${srv.baseUrl}/api/auth/facebook`, {
+      redirect: 'manual'
+    });
+    assert.equal(startRes.status, 302);
+    const location = new URL(startRes.headers.get('location'));
+    const state = location.searchParams.get('state');
+    assert.ok(state);
+
+    // 2. Dos peticiones paralelas/repetidas al callback con el mismo state y code
+    const cbUrl = `${srv.baseUrl}/api/auth/facebook/callback?state=${state}&code=fb_code_1`;
+    const [r1, r2] = await Promise.all([
+      originalFetch(cbUrl, { redirect: 'manual' }),
+      originalFetch(cbUrl, { redirect: 'manual' })
+    ]);
+
+    assert.equal(r1.status, 302);
+    assert.equal(r2.status, 302);
+    assert.equal(r1.headers.get('location'), r2.headers.get('location'));
+    assert.equal(fbTokenCalls, 1);
+
+    const redirectLoc = new URL(r1.headers.get('location'), srv.baseUrl);
+    const oauthCodigo = redirectLoc.searchParams.get('codigo');
+    assert.ok(oauthCodigo);
+
+    // 3. El código OAuth sigue siendo de un solo uso
+    const tokenRes1 = await originalFetch(`${srv.baseUrl}/api/auth/oauth/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ codigo: oauthCodigo })
+    });
+    assert.equal(tokenRes1.status, 200);
+    const tokenBody = await tokenRes1.json();
+    assert.ok(tokenBody.token);
+
+    const tokenRes2 = await originalFetch(`${srv.baseUrl}/api/auth/oauth/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ codigo: oauthCodigo })
+    });
+    assert.equal(tokenRes2.status, 401);
+  } finally {
+    Object.assign(env.facebook, prevFb);
+    globalThis.fetch = originalFetch;
     await srv.close();
   }
 });
