@@ -19,12 +19,12 @@ flowchart TD
 
 ### Ramas y servicios desplegados
 
-| Microservicio | Rama Git | Puerto local | Plataforma | Dirección pública (actualizar al desplegar) | Esquema BD |
+| Microservicio | Rama Git | Puerto local | Plataforma | Dirección pública | Esquema BD |
 |---|---|---|---|---|---|
 | Documentación y scripts | `main` | — | — | — | — |
-| Autenticación | `srv-autenticacion` | `3001` | Render / Vercel | `https://tu-srv-autenticacion.onrender.com` | `authentication` |
-| Gestión de personal | `srv-gestion` | `3000` | Render / Vercel | `https://tu-srv-gestion.onrender.com` | `personal_management` |
-| Reportes PDF | `srv-reportes` | `3002` | Render / Vercel | `https://tu-srv-reportes.onrender.com` | Sin BD propia |
+| Autenticación | `srv-autenticacion` | `3001` | Render | `https://srv-autenticacion-w9oe.onrender.com` | `authentication` |
+| Gestión de personal | `srv-gestion` | `3000` | Render | `https://srv-gestion-micd.onrender.com` | `personal_management` |
+| Reportes PDF | `srv-reportes` | `3002` | Render | `https://srv-reportes-u89j.onrender.com` | Sin BD propia |
 
 > Los tres microservicios comparten exactamente el mismo `JWT_SECRET`. Las ramas de servicio no se fusionan entre sí ni en `main`.
 
@@ -103,14 +103,14 @@ npm install pdfkit
 1. En [Google Cloud Console](https://console.cloud.google.com/) → **APIs y servicios → Credenciales**, crea un ID de cliente OAuth 2.0 (Aplicación web).
 2. Registra en **URIs de redireccionamiento autorizados**:
    - Local: `http://localhost:3001/api/auth/google/callback`
-   - Despliegue: `https://tu-srv-autenticacion.../api/auth/google/callback`
+   - Despliegue: `https://srv-autenticacion-w9oe.onrender.com/api/auth/google/callback`
 3. Agrega tu correo como **Usuario de prueba** en la pantalla de consentimiento mientras la app esté en modo prueba.
 
 ### 5.4 Facebook OAuth 2.0
 1. En [Meta for Developers](https://developers.facebook.com/), crea una aplicación con **Inicio de sesión con Facebook**.
 2. En **URI de redireccionamiento de OAuth válidos**, registra:
    - Local: `http://localhost:3001/api/auth/facebook/callback`
-   - Despliegue: `https://tu-srv-autenticacion.../api/auth/facebook/callback`
+   - Despliegue: `https://srv-autenticacion-w9oe.onrender.com/api/auth/facebook/callback`
 3. Configura `FACEBOOK_CLIENT_ID` y `FACEBOOK_CLIENT_SECRET` en `srv-autenticacion`.
 
 ---
